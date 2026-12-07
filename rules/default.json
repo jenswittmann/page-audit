@@ -1,0 +1,84 @@
+{
+  "_hinweis": "Standardregeln von page-audit. Eigene Regeln per --rules datei.json ergänzen: text-Regeln werden nach id zusammengeführt, Wortlisten angehängt, andere Schlüssel ersetzt. severity = error | warning | info.",
+  "structure": {
+    "minWords": 50,
+    "tocId": null,
+    "tocMinH2": 2,
+    "tocMaxEntries": 8,
+    "expectedLang": null,
+    "emptySelector": "p:empty, li:empty, h1:empty, h2:empty, h3:empty, h4:empty, h5:empty, h6:empty"
+  },
+  "text": [
+    {
+      "id": "gender-form",
+      "severity": "warning",
+      "message": "Gender-Schreibweise: bitte den Doppelpunkt nutzen (Ansprechpartner:innen), kein Stern, Unterstrich, Schrägstrich oder Binnen-I.",
+      "pattern": "\\p{L}+(?:\\*|_|/)innen|\\p{Ll}+Innen\\b|\\p{L}+\\(innen\\)",
+      "flags": "gu"
+    },
+    {
+      "id": "straight-quotes",
+      "severity": "warning",
+      "message": "Gerade Anführungszeichen: bitte typografische „…“ verwenden.",
+      "pattern": "\"[^\"\\n]{1,80}\"",
+      "flags": "g"
+    },
+    {
+      "id": "double-space",
+      "severity": "info",
+      "message": "Doppeltes Leerzeichen.",
+      "pattern": "\\S {2,}\\S",
+      "flags": "g"
+    },
+    {
+      "id": "date-format",
+      "severity": "info",
+      "message": "Datum bitte vierstellig schreiben (TT.MM.JJJJ).",
+      "pattern": "\\b\\d{1,2}\\.\\d{1,2}\\.\\d{2}\\b(?!\\d)",
+      "flags": "g"
+    },
+    {
+      "id": "ellipsis",
+      "severity": "info",
+      "message": "Auslassungspunkte bitte als Zeichen „…“ statt drei Punkten.",
+      "pattern": "\\w\\.\\.\\.(?!\\.)",
+      "flags": "g"
+    }
+  ],
+  "quotes": {
+    "severity": "warning",
+    "unpaired": "Ungepaartes gerades Anführungszeichen: das Gegenstück fehlt (oder es ist ein Zollzeichen).",
+    "mixed": "Gerade und typografische Anführungszeichen im selben Absatz gemischt.",
+    "unbalanced": "Anführungszeichen nicht paarig: öffnende und schließende Zeichen passen nicht zusammen.",
+    "english": "Englische Anführungszeichen im deutschen Text: bitte „…“ statt “…”."
+  },
+  "html": {
+    "_hinweis": "HTML-Prüfung mit vnu (brew install vnu). 'ignore' ist ein Java-Regex auf die Meldung; Alpine-Attribute (x-*, @*, :*) sind kein Fehler.",
+    "ignore": ".*(Attribute “(x-|@|:)[^”]*” not allowed|Trailing slash on void|This document has heading elements but none of them has a computed heading level of 1).*"
+  },
+  "linkTexts": {
+    "severity": "warning",
+    "message": "Unspezifischer Linktext: der Link sollte sein Ziel benennen.",
+    "bad": [
+      "hier",
+      "mehr",
+      "mehr erfahren",
+      "weiter",
+      "link",
+      "klicken sie hier",
+      "klick hier",
+      "zum link",
+      "infos"
+    ]
+  },
+  "spelling": {
+    "language": "de-DE",
+    "disableRules": [
+      "WHITESPACE_RULE",
+      "DE_CASE",
+      "UPPERCASE_SENTENCE_START",
+      "KOMMA_ZWISCHEN_HAUPT_UND_NEBENSATZ_2"
+    ],
+    "ignoreWords": []
+  }
+}

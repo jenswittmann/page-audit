@@ -1,0 +1,12 @@
+{
+  "name": "page-audit",
+  "version": "0.1.0",
+  "description": "Audit web pages for structure, writing rules, accessibility (Sa11y), spelling (LanguageTool) and HTML validity (Nu validator). Report in German Markdown.",
+  "license": "MIT",
+  "author": "Jens Wittmann <kontakt@jens-wittmann.de>",
+  "type": "commonjs",
+  "bin": { "page-audit": "bin/page-audit.js" },
+  "files": ["bin", "src", "rules"],
+  "engines": { "node": ">=20" },
+  "dependencies": { "playwright": "^1.50.0", "sa11y": "^5.2.0" }
+}

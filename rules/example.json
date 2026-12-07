@@ -1,0 +1,15 @@
+{
+  "_hinweis": "Beispiel für eigene Regeln: node bin/page-audit.js <Seite> --rules rules/example.json",
+  "structure": { "tocId": "inhaltsverzeichnis", "expectedLang": "de" },
+  "text": [
+    {
+      "id": "brand-example",
+      "severity": "warning",
+      "message": "Name der Firma: „Beispiel GmbH“ (nicht „Beispiel Gmbh“).",
+      "pattern": "Beispiel\\s+Gmbh",
+      "flags": "g"
+    }
+  ],
+  "linkTexts": { "bad": ["lesen sie mehr"] },
+  "spelling": { "ignoreWords": ["Beispielwort"] }
+}
