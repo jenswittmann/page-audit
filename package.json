@@ -18,7 +18,12 @@
   },
   "dependencies": {
     "marked": "^18.4.0",
-    "playwright": "^1.50.0",
     "sa11y": "^5.2.0"
+  },
+  "peerDependencies": {
+    "playwright": ">=1.50.0"
+  },
+  "devDependencies": {
+    "playwright": "^1.50.0"
   }
 }
