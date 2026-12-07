@@ -57,7 +57,8 @@ const noSa11y = flag('--no-sa11y');
 const rules = rulesFile ? mergeRules(defaults, JSON.parse(fs.readFileSync(rulesFile, 'utf8'))) : defaults;
 let targets = args.filter((a) => !a.startsWith('--'));
 const extraSa11y = opt('--sa11y-script');
-const USAGE = 'Aufruf: page-audit <Seite> [...] [--base URL] [--sitemap URL [--filter TEXT]] [--rules datei.json] [--root SELEKTOR] [--out bericht.md] [--pdf bericht.pdf [--theme datei.css] [--footer TEXT]] [--only-findings] [--by-topic] [--no-spell] [--no-html] [--no-sa11y]';
+const sa11yParam = opt('--sa11y-param');
+const USAGE = 'Aufruf: page-audit <Seite> [...] [--base URL] [--sitemap URL [--filter TEXT]] [--rules datei.json] [--root SELEKTOR] [--sa11y-script datei.js | --sa11y-param NAME] [--out bericht.md] [--pdf bericht.pdf [--theme datei.css] [--footer TEXT]] [--only-findings] [--by-topic] [--no-spell] [--no-html] [--no-sa11y]';
 
 const toUrl = (t) => /^https?:\/\//.test(t) ? t : base + (t.startsWith('/') ? t : '/' + t);
 const ICON = { error: '❌', warning: '⚠️', info: 'ℹ️' };
@@ -415,11 +416,12 @@ function groupSa11y(list) {
   for (const t of targets) {
     const url = toUrl(t);
     const page = await context.newPage();
-    const resp = await page.goto(url, { waitUntil: 'networkidle' });
+    // --sa11y-param: the site loads its own Sa11y (with its own custom checks) when the URL has this parameter
+    const resp = await page.goto(sa11yParam ? url + (url.includes('?') ? '&' : '?') + sa11yParam : url, { waitUntil: 'networkidle' });
     const status = resp ? resp.status() : 0;
     if (status >= 400) { results.push({ url, status }); await page.close(); continue; }
     const data = await collect(page);
-    if (!noSa11y) await injectSa11y(page, { root: rootSelector, extraScript: extraSa11y });
+    if (!noSa11y && !sa11yParam) await injectSa11y(page, { root: rootSelector, extraScript: extraSa11y });
     const sa11y = noSa11y ? null : await sa11yResults(page);
     results.push({ url, status, data, structure: structureFindings(data), principles: principleFindings(data), sa11y, spell: noSpell ? null : spelling(data), html: noHtml ? null : await htmlCheck(page, url) });
     await page.close();

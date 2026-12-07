@@ -45,6 +45,7 @@ node bin/page-audit.js --sitemap https://example.org/sitemap.xml --filter /de/ -
 | `--rules file.json` | your own rules, merged into the defaults (see below) |
 | `--root SELECTOR` | content area to check, default `main` (falls back to `body`) |
 | `--sa11y-script file.js` | extra Sa11y checks; the script gets `sa11y` and may push to `sa11y.results` |
+| `--sa11y-param NAME` | instead of injecting Sa11y, load the page with `?NAME` and read the `sa11y` object the site itself creates (use this if your site already runs Sa11y with its own custom checks) |
 | `--out file.md` | write the report to a file, otherwise stdout |
 | `--pdf file.pdf` | also write a PDF (Avenir Next / Iowan Old Style, violet accent; both ship with macOS) |
 | `--theme file.css` `--footer TEXT` | own PDF stylesheet (CSS variables at the top of `themes/default.css`) and footer text on the left |
