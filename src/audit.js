@@ -50,13 +50,14 @@ const pdfFile = opt('--pdf');
 const theme = opt('--theme');
 const footerText = opt('--footer');
 const onlyFindings = flag('--only-findings');
+const byTopic = flag('--by-topic');
 const noSpell = flag('--no-spell');
 const noHtml = flag('--no-html');
 const noSa11y = flag('--no-sa11y');
 const rules = rulesFile ? mergeRules(defaults, JSON.parse(fs.readFileSync(rulesFile, 'utf8'))) : defaults;
 let targets = args.filter((a) => !a.startsWith('--'));
 const extraSa11y = opt('--sa11y-script');
-const USAGE = 'Aufruf: page-audit <Seite> [...] [--base URL] [--sitemap URL [--filter TEXT]] [--rules datei.json] [--root SELEKTOR] [--out bericht.md] [--pdf bericht.pdf [--theme datei.css] [--footer TEXT]] [--only-findings] [--no-spell] [--no-html] [--no-sa11y]';
+const USAGE = 'Aufruf: page-audit <Seite> [...] [--base URL] [--sitemap URL [--filter TEXT]] [--rules datei.json] [--root SELEKTOR] [--out bericht.md] [--pdf bericht.pdf [--theme datei.css] [--footer TEXT]] [--only-findings] [--by-topic] [--no-spell] [--no-html] [--no-sa11y]';
 
 const toUrl = (t) => /^https?:\/\//.test(t) ? t : base + (t.startsWith('/') ? t : '/' + t);
 const ICON = { error: '❌', warning: '⚠️', info: 'ℹ️' };
@@ -139,36 +140,36 @@ async function sa11yResults(page) {
 // ---- checks (run in node) -----------------------------------------------------------------
 function structureFindings(d) {
   const f = [];
-  const add = (severity, message) => f.push({ severity, message });
+  const add = (severity, message, rule) => f.push({ severity, message, rule });
   const h1 = d.headings.filter((h) => h.level === 1);
-  if (h1.length !== 1) add('error', `${h1.length} H1-Überschriften gefunden, erwartet genau eine.`);
-  d.headings.forEach((h) => { if (!h.text) add('error', `Leere Überschrift (H${h.level}).`); });
+  if (h1.length !== 1) add('error', `${h1.length} H1-Überschriften gefunden, erwartet genau eine.`, 'h1');
+  d.headings.forEach((h) => { if (!h.text) add('error', `Leere Überschrift (H${h.level}).`, 'heading-empty'); });
   let prev = 0;
   for (const h of d.headings) {
-    if (prev && h.level > prev + 1) add('error', `Überschriftenebene übersprungen: H${prev} → H${h.level} („${h.text.slice(0, 50)}“).`);
+    if (prev && h.level > prev + 1) add('error', `Überschriftenebene übersprungen: H${prev} → H${h.level} („${h.text.slice(0, 50)}“).`, 'heading-skip');
     prev = h.level;
   }
   const contentH2 = d.headings.filter((h) => h.level === 2 && h.id !== rules.structure.tocId);
-  if (rules.structure.tocId && contentH2.length >= rules.structure.tocMinH2 && !d.tocFound && rules.structure.tocId) add('warning', `Kein Inhaltsverzeichnis, obwohl ${contentH2.length} H2-Abschnitte vorhanden sind.`);
+  if (rules.structure.tocId && contentH2.length >= rules.structure.tocMinH2 && !d.tocFound && rules.structure.tocId) add('warning', `Kein Inhaltsverzeichnis, obwohl ${contentH2.length} H2-Abschnitte vorhanden sind.`, 'toc-missing');
   if (d.tocFound) {
     const ids = new Set(d.headings.map((h) => h.id));
-    d.tocLinks.forEach((l) => { const id = l.href.split('#')[1]; if (!id || !ids.has(id)) add('error', `Inhaltsverzeichnis-Link „${l.text}“ führt ins Leere.`); });
+    d.tocLinks.forEach((l) => { const id = l.href.split('#')[1]; if (!id || !ids.has(id)) add('error', `Inhaltsverzeichnis-Link „${l.text}“ führt ins Leere.`, 'toc-broken'); });
     const linked = new Set(d.tocLinks.map((l) => l.href.split('#')[1]));
-    contentH2.filter((h) => h.id && !linked.has(h.id)).forEach((h) => add('warning', `H2 „${h.text}“ fehlt im Inhaltsverzeichnis.`));
+    contentH2.filter((h) => h.id && !linked.has(h.id)).forEach((h) => add('warning', `H2 „${h.text}“ fehlt im Inhaltsverzeichnis.`, 'toc-incomplete'));
   }
   if (d.tocFound && d.tocLinks.length > rules.structure.tocMaxEntries) {
     const h3 = d.headings.filter((h) => h.level === 3).length;
-    add('warning', `Inhaltsverzeichnis mit ${d.tocLinks.length} Einträgen (empfohlen: höchstens ${rules.structure.tocMaxEntries}). Vorschlag: verwandte H2-Abschnitte zusammenfassen und die Feinteile als H3 darunter setzen (H3 steht nicht im Verzeichnis${h3 ? `, aktuell ${h3} H3 auf der Seite` : ''}).`);
+    add('warning', `Inhaltsverzeichnis mit ${d.tocLinks.length} Einträgen (empfohlen: höchstens ${rules.structure.tocMaxEntries}). Vorschlag: verwandte H2-Abschnitte zusammenfassen und die Feinteile als H3 darunter setzen (H3 steht nicht im Verzeichnis${h3 ? `, aktuell ${h3} H3 auf der Seite` : ''}).`, 'toc-long');
   }
   const seen = new Map();
   contentH2.forEach((h) => seen.set(h.text, (seen.get(h.text) || 0) + 1));
-  seen.forEach((n, t) => { if (n > 1) add('warning', `Überschrift „${t}“ kommt ${n}× vor.`); });
-  if (d.words < rules.structure.minWords) add('warning', `Sehr wenig Inhalt: ${d.words} Wörter (Platzhalter?).`);
-  if (d.blankLineItems.length) add('warning', `${d.blankLineItems.length} Listenpunkt(e) mit Leerzeile (Zeilenumbruch am Ende oder doppelt): in der Liste den überzähligen Umbruch (Shift+Enter) entfernen, z. B. bei „${d.blankLineItems[0]}“.`);
-  if (d.splitLinks.length) add('warning', `${d.splitLinks.length} Link(s) in zwei Teile zerbrochen (gleiches Ziel, direkt hintereinander): im Editor den ganzen Namen markieren und den Link neu setzen, z. B. „${d.splitLinks[0].slice(0, 70)}“.`);
-  if (d.emptyBlocks) add('warning', `${d.emptyBlocks} leere(s) Element(e) im Fließtext.`);
-  if (!d.description) add('info', 'Keine Meta-Beschreibung (meta name="description", ca. 120–155 Zeichen).');
-  if (rules.structure.expectedLang && d.lang !== rules.structure.expectedLang) add('warning', `Sprache der Seite ist „${d.lang}“, erwartet „${rules.structure.expectedLang}“.`);
+  seen.forEach((n, t) => { if (n > 1) add('warning', `Überschrift „${t}“ kommt ${n}× vor.`, 'heading-duplicate'); });
+  if (d.words < rules.structure.minWords) add('warning', `Sehr wenig Inhalt: ${d.words} Wörter (Platzhalter?).`, 'thin-content');
+  if (d.blankLineItems.length) add('warning', `${d.blankLineItems.length} Listenpunkt(e) mit Leerzeile (Zeilenumbruch am Ende oder doppelt): in der Liste den überzähligen Umbruch (Shift+Enter) entfernen, z. B. bei „${d.blankLineItems[0]}“.`, 'list-blank-line');
+  if (d.splitLinks.length) add('warning', `${d.splitLinks.length} Link(s) in zwei Teile zerbrochen (gleiches Ziel, direkt hintereinander): im Editor den ganzen Namen markieren und den Link neu setzen, z. B. „${d.splitLinks[0].slice(0, 70)}“.`, 'link-split');
+  if (d.emptyBlocks) add('warning', `${d.emptyBlocks} leere(s) Element(e) im Fließtext.`, 'empty-element');
+  if (!d.description) add('info', 'Keine Meta-Beschreibung (meta name="description", ca. 120–155 Zeichen).', 'meta-description');
+  if (rules.structure.expectedLang && d.lang !== rules.structure.expectedLang) add('warning', `Sprache der Seite ist „${d.lang}“, erwartet „${rules.structure.expectedLang}“.`, 'lang');
   return f;
 }
 
@@ -182,7 +183,7 @@ function principleFindings(d) {
         const key = r.id + m[0];
         if (seen.has(key)) continue;
         seen.add(key);
-        f.push({ severity: r.severity, message: `${r.message} → „${clean(m[0])}“`, rule: r.id });
+        f.push({ severity: r.severity, message: `${r.message} → „${clean(m[0])}“`, rule: r.id, match: clean(m[0]), hint: r.message });
       }
     }
   }
@@ -191,7 +192,7 @@ function principleFindings(d) {
   const flagged = new Set();
   d.links.forEach((l) => {
     const t = l.text.toLowerCase().replace(/[.:!]+$/, '');
-    if (bad.has(t) && !flagged.has(t + l.href)) { flagged.add(t + l.href); f.push({ severity: rules.linkTexts.severity, message: `${rules.linkTexts.message} → „${l.text}“ (${l.href.slice(0, 60)})`, rule: 'link-text' }); }
+    if (bad.has(t) && !flagged.has(t + l.href)) { flagged.add(t + l.href); f.push({ severity: rules.linkTexts.severity, message: `${rules.linkTexts.message} → „${l.text}“ (${l.href.slice(0, 60)})`, rule: 'link-text', match: l.text, href: l.href }); }
   });
   // Link text that is itself a full URL: screenreaders spell it out character by character.
   const urlFlagged = new Set();
@@ -206,6 +207,8 @@ function principleFindings(d) {
       severity: 'warning',
       message: `Volle URL als Linktext: „${t.slice(0, 70)}“. Besser einen sprechenden Namen verwenden, z. B. \`<a href="${href}">Website von ${host}</a>\` (oder den Namen der Seite bzw. des Dokuments).`,
       rule: 'link-url-text',
+      match: t,
+      href: l.href,
     });
   });
   return f;
@@ -224,7 +227,7 @@ function quoteFindings(d) {
     const context = clean(t.slice(Math.max(0, i - 35), i + 36));
     if (seen.has(id + context)) return;
     seen.add(id + context);
-    f.push({ severity: q.severity, message: `${message} → „…${context}…“`, rule: id });
+    f.push({ severity: q.severity, message: `${message} → „…${context}…“`, rule: id, match: '…' + context + '…', hint: message });
   };
   for (const b of d.blocks) {
     const t = b.text;
@@ -431,6 +434,23 @@ function groupSa11y(list) {
     r.urlLinks = r.data && g.length ? await urlLinkSuggestions(r.data, g) : [];
   }
 
+  if (byTopic) {
+    // suggestion for every full-URL link text: the title of the target page (cached per URL)
+    const titles = new Map();
+    for (const r of results.filter((x) => x.data)) {
+      r.urlLinks = r.urlLinks || [];
+      for (const x of r.principles.filter((p) => p.rule === 'link-url-text')) {
+        if (r.urlLinks.some((u) => u.now === x.match)) continue;
+        const href = /^https?:/.test(x.href) ? x.href : /^www\./i.test(x.match) ? 'https://' + x.match : null;
+        if (href && !titles.has(href)) titles.set(href, await titleOf(href));
+        const better = href && titles.get(href);
+        if (better) r.urlLinks.push({ now: x.match, better });
+      }
+    }
+    const { topicReport } = require('./topics');
+    const md = topicReport(results, { rules, fileLinkSuggestions, identicalLinks, groupSa11y, totalPages: total });
+    return finish(md, results.filter((r) => r.data));
+  }
   const lines = [];
   const now = new Date().toLocaleString('de-DE', { dateStyle: 'medium', timeStyle: 'short' });
   lines.push(`# Seiten-Audit (${now})`, '');
@@ -489,7 +509,8 @@ function groupSa11y(list) {
       part('template', 'In der Vorlage (Header, Footer, Navigation)', 'Steht auf jeder Seite, kommt aus dem Template, nicht aus dem Inhalt.');
     }
   }
-  const md = lines.join('\n') + '\n';
+  finish(lines.join('\n') + '\n', ok);
+  async function finish(md, okResults) {
   if (outFile) { fs.writeFileSync(outFile, md); console.error('Report geschrieben: ' + outFile); }
   else if (!pdfFile) process.stdout.write(md);
   if (pdfFile) {
@@ -497,5 +518,6 @@ function groupSa11y(list) {
     await writePdf(md, { out: pdfFile, theme, footer: footerText, title: 'Seiten-Audit ' + new Date().toLocaleDateString('de-DE') });
     console.error('PDF geschrieben: ' + pdfFile);
   }
-  process.exit(ok.some((r) => [...r.structure, ...r.principles].some((x) => x.severity === 'error')) ? 1 : 0);
+  process.exit(okResults.some((r) => [...r.structure, ...r.principles].some((x) => x.severity === 'error')) ? 1 : 0);
+  }
 })();

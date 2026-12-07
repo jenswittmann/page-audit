@@ -48,6 +48,7 @@ node bin/page-audit.js --sitemap https://example.org/sitemap.xml --filter /de/ -
 | `--out file.md` | write the report to a file, otherwise stdout |
 | `--pdf file.pdf` | also write a PDF (Avenir Next / Iowan Old Style, violet accent; both ship with macOS) |
 | `--theme file.css` `--footer TEXT` | own PDF stylesheet (CSS variables at the top of `themes/default.css`) and footer text on the left |
+| `--by-topic` | group the report by topic (headings, links, text, accessibility, spelling, HTML) instead of by page; each finding lists its pages |
 | `--only-findings` | leave out pages without a finding |
 | `--no-spell` `--no-html` `--no-sa11y` | skip a check |
 
