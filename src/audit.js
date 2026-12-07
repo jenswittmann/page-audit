@@ -46,13 +46,17 @@ const sitemapUrl = opt('--sitemap');
 const sitemapFilter = opt('--filter');
 const rulesFile = opt('--rules');
 const rootSelector = opt('--root') || 'main';
+const pdfFile = opt('--pdf');
+const theme = opt('--theme');
+const footerText = opt('--footer');
+const onlyFindings = flag('--only-findings');
 const noSpell = flag('--no-spell');
 const noHtml = flag('--no-html');
 const noSa11y = flag('--no-sa11y');
 const rules = rulesFile ? mergeRules(defaults, JSON.parse(fs.readFileSync(rulesFile, 'utf8'))) : defaults;
 let targets = args.filter((a) => !a.startsWith('--'));
 const extraSa11y = opt('--sa11y-script');
-const USAGE = 'Aufruf: page-audit <Seite> [...] [--base URL] [--sitemap URL [--filter TEXT]] [--rules datei.json] [--root SELEKTOR] [--out bericht.md] [--no-spell] [--no-html] [--no-sa11y]';
+const USAGE = 'Aufruf: page-audit <Seite> [...] [--base URL] [--sitemap URL [--filter TEXT]] [--rules datei.json] [--root SELEKTOR] [--out bericht.md] [--pdf bericht.pdf [--theme datei.css] [--footer TEXT]] [--only-findings] [--no-spell] [--no-html] [--no-sa11y]';
 
 const toUrl = (t) => /^https?:\/\//.test(t) ? t : base + (t.startsWith('/') ? t : '/' + t);
 const ICON = { error: '❌', warning: '⚠️', info: 'ℹ️' };
@@ -401,7 +405,7 @@ function groupSa11y(list) {
   if (targets.some((t) => !/^https?:\/\//.test(t)) && !base) { console.error('Für Pfade ohne Domain wird --base (oder AUDIT_BASE_URL) gebraucht.\n' + USAGE); process.exit(2); }
   const browser = await chromium.launch();
   const context = await browser.newContext({ viewport: { width: 1280, height: 900 }, bypassCSP: true });
-  const results = [];
+  let results = [];
   for (const t of targets) {
     const url = toUrl(t);
     const page = await context.newPage();
@@ -416,6 +420,12 @@ function groupSa11y(list) {
   }
   await browser.close();
 
+  // --only-findings: leave out pages without a finding (info hints alone do not count)
+  const hasFindings = (r) => [...r.structure, ...r.principles].some((x) => x.severity !== 'info')
+    || (r.sa11y || []).length || (r.spell && r.spell.items.length) || (r.html && r.html.items.some((x) => x.scope === 'content'));
+  const total = results.length;
+  if (onlyFindings) results = results.filter((r) => !r.data || hasFindings(r));
+
   for (const r of results) {
     const g = (r.sa11y || []).filter((x) => x.test === 'LINK_URL').map((x) => x.element.replace(/^[a-z0-9]+: /, ''));
     r.urlLinks = r.data && g.length ? await urlLinkSuggestions(r.data, g) : [];
@@ -424,6 +434,7 @@ function groupSa11y(list) {
   const lines = [];
   const now = new Date().toLocaleString('de-DE', { dateStyle: 'medium', timeStyle: 'short' });
   lines.push(`# Seiten-Audit (${now})`, '');
+  if (onlyFindings) lines.push(`${total} Seiten geprüft, ${results.length} davon mit Hinweisen. Seiten ohne Befund stehen nicht im Bericht.`, '');
   lines.push('Geprüft: Struktur, Schreibregeln (inkl. Anführungszeichen), Barrierefreiheit mit Sa11y (ohne Kontrastprüfung), Rechtschreibung mit LanguageTool, HTML mit dem W3C-Validator (vnu).', '');
   lines.push('| Seite | Struktur/Grundsätze | Sa11y | Rechtschreibung | HTML (Inhalt / Vorlage) |', '|---|---|---|---|---|');
   const count = (a, s) => a.filter((x) => x.severity === s).length;
@@ -454,7 +465,7 @@ function groupSa11y(list) {
       const fileLinks = g.test === 'LINK_FILE_EXT' ? fileLinkSuggestions(r.data, g.all) : g.test === 'LINK_URL' ? r.urlLinks : [];
       lines.push(`- ${g.type === 'error' ? '❌' : '⚠️'} **${g.test === 'CUSTOM' ? 'Zusatzprüfung' : g.test}** (${g.n}×): ${g.label}${g.els.length && !fileLinks.length && g.test !== 'LINK_IDENTICAL_NAME' ? ` _– z. B. ${g.els.map((e) => '„' + e.slice(0, ['LINK_URL', 'LINK_FILE_EXT', 'CUSTOM'].includes(g.test) ? 90 : 45).trim() + '“').join(', ')}_` : ''}`);
       if (g.test === 'LINK_IDENTICAL_NAME') identicalLinks(r.data).forEach((d) => lines.push(`  - „${d.text}“ führt zu: ${d.hrefs.map((h) => '`' + h.slice(0, 100) + '`').join(' und ')}`));
-      fileLinks.forEach((f) => lines.push(`  - Jetzt: \`${f.now}\``, `    Besser: \`${f.better}\``));
+      fileLinks.forEach((f) => lines.push(`  - Jetzt: \`${f.now}\`  `, `    Besser: \`${f.better}\``));
     }
     lines.push('', '### Rechtschreibung (LanguageTool)', '');
     if (!r.spell) lines.push('Übersprungen.');
@@ -480,6 +491,11 @@ function groupSa11y(list) {
   }
   const md = lines.join('\n') + '\n';
   if (outFile) { fs.writeFileSync(outFile, md); console.error('Report geschrieben: ' + outFile); }
-  else process.stdout.write(md);
+  else if (!pdfFile) process.stdout.write(md);
+  if (pdfFile) {
+    const { writePdf } = require('./pdf');
+    await writePdf(md, { out: pdfFile, theme, footer: footerText, title: 'Seiten-Audit ' + new Date().toLocaleDateString('de-DE') });
+    console.error('PDF geschrieben: ' + pdfFile);
+  }
   process.exit(ok.some((r) => [...r.structure, ...r.principles].some((x) => x.severity === 'error')) ? 1 : 0);
 })();

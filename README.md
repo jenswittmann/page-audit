@@ -46,6 +46,9 @@ node bin/page-audit.js --sitemap https://example.org/sitemap.xml --filter /de/ -
 | `--root SELECTOR` | content area to check, default `main` (falls back to `body`) |
 | `--sa11y-script file.js` | extra Sa11y checks; the script gets `sa11y` and may push to `sa11y.results` |
 | `--out file.md` | write the report to a file, otherwise stdout |
+| `--pdf file.pdf` | also write a PDF (Avenir Next / Iowan Old Style, violet accent; both ship with macOS) |
+| `--theme file.css` `--footer TEXT` | own PDF stylesheet (CSS variables at the top of `themes/default.css`) and footer text on the left |
+| `--only-findings` | leave out pages without a finding |
 | `--no-spell` `--no-html` `--no-sa11y` | skip a check |
 
 The exit code is 1 if a check reports an error, so it can run in CI.

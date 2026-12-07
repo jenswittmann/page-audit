@@ -5,8 +5,20 @@
   "license": "MIT",
   "author": "Jens Wittmann <kontakt@jens-wittmann.de>",
   "type": "commonjs",
-  "bin": { "page-audit": "bin/page-audit.js" },
-  "files": ["bin", "src", "rules"],
-  "engines": { "node": ">=20" },
-  "dependencies": { "playwright": "^1.50.0", "sa11y": "^5.2.0" }
+  "bin": {
+    "page-audit": "bin/page-audit.js"
+  },
+  "files": [
+    "bin",
+    "src",
+    "rules"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "marked": "^18.4.0",
+    "playwright": "^1.50.0",
+    "sa11y": "^5.2.0"
+  }
 }
