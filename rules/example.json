@@ -1,6 +1,6 @@
 {
   "_hinweis": "Beispiel für eigene Regeln: node bin/page-audit.js <Seite> --rules rules/example.json",
-  "structure": { "tocId": "inhaltsverzeichnis", "expectedLang": "de" },
+  "structure": { "tocId": "inhaltsverzeichnis", "noTocSelector": ".page-modules", "expectedLang": "de" },
   "text": [
     {
       "id": "brand-example",

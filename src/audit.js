@@ -92,6 +92,8 @@ async function collect(page) {
       lang: document.documentElement.lang,
       description: !!document.querySelector('meta[name=description]'),
       headings, tocFound: !!tocTitle,
+      // pages built from modules/sections never have a table of contents: structure.noTocSelector marks them
+      noToc: !!(cfg.noTocSelector && main.querySelector(cfg.noTocSelector)),
       tocLinks, links, blocks,
       // list items that end in a line break or contain two in a row: the editor shows them as a blank line inside the list
       blankLineItems: [...main.querySelectorAll('li')].filter((li) => {
@@ -153,7 +155,7 @@ function structureFindings(d) {
     prev = h.level;
   }
   const contentH2 = d.headings.filter((h) => h.level === 2 && h.id !== rules.structure.tocId);
-  if (rules.structure.tocId && contentH2.length >= rules.structure.tocMinH2 && !d.tocFound && rules.structure.tocId) add('warning', `Kein Inhaltsverzeichnis, obwohl ${contentH2.length} H2-Abschnitte vorhanden sind.`, 'toc-missing');
+  if (rules.structure.tocId && contentH2.length >= rules.structure.tocMinH2 && !d.tocFound && !d.noToc && rules.structure.tocId) add('warning', `Kein Inhaltsverzeichnis, obwohl ${contentH2.length} H2-Abschnitte vorhanden sind.`, 'toc-missing');
   if (d.tocFound) {
     const ids = new Set(d.headings.map((h) => h.id));
     d.tocLinks.forEach((l) => { const id = l.href.split('#')[1]; if (!id || !ids.has(id)) add('error', `Inhaltsverzeichnis-Link „${l.text}“ führt ins Leere.`, 'toc-broken'); });
