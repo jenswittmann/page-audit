@@ -1,0 +1,38 @@
+{
+  "_hinweis": "Beispiel für Projektregeln, abgeleitet von einer echten Seite und anonymisiert. Sie werden in die Standardregeln eingemischt: text-Regeln nach id, Wortlisten angehängt, andere Schlüssel ersetzt.",
+  "structure": {
+    "minWords": 50,
+    "tocId": "table-of-contents-title",
+    "tocMinH2": 2,
+    "tocMaxEntries": 8,
+    "expectedLang": "de",
+    "emptySelector": ".richtext *:empty:not(br):not(img):not(svg):not(hr)",
+    "noTocSelector": ":scope > .page-modules"
+  },
+  "text": [
+    {
+      "id": "brand-product",
+      "severity": "error",
+      "message": "Schreibweise „Beispiel Studio“ (mit zwei l).",
+      "pattern": "Beispiel\\s+Stuido|Beispiel\\s+Studdio",
+      "flags": "gi"
+    },
+    {
+      "id": "brand-company",
+      "severity": "warning",
+      "message": "Name des Hauses: „Beispiel Medien-Verband“ (mit Bindestrich).",
+      "pattern": "Beispiel\\s+Medien\\s+Verband",
+      "flags": "g"
+    }
+  ],
+  "spelling": {
+    "ignoreWords": [
+      "Abl",
+      "Beispielstadt",
+      "Beispielland",
+      "Mitarbeiter:innen",
+      "Teilnehmer:innen",
+      "XYZ"
+    ]
+  }
+}

@@ -69,6 +69,8 @@ The exit code is 1 if a check reports an error, so it can run in CI.
 }
 ```
 
+For a project, put the options into a thin wrapper script and an npm script: `examples/project-wrapper/` shows one (default base URL, `/de/` prefix for short paths, project rules, the site's own Sa11y).
+
 `structure.tocId` switches on the table-of-contents checks (the id of the title above the contents list). `structure.noTocSelector` (a CSS selector) exempts pages from the "no table of contents" warning when the selector matches inside the content area, e.g. pages built from modules.
 
 ## Limits
