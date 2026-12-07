@@ -11,7 +11,8 @@
   "files": [
     "bin",
     "src",
-    "rules"
+    "rules",
+    "themes"
   ],
   "engines": {
     "node": ">=20"
