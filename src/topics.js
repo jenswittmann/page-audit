@@ -104,6 +104,8 @@ function topicReport(results, ctx) {
     for (const [, g] of byRule) out.push(`### ${g.hint.split(/[:.]/)[0]}`, '', g.hint, '', ...table(['Seite', 'Fund'], g.rows));
     const blank = ok.filter((r) => r.data.blankLineItems.length).sort((a, b) => b.data.blankLineItems.length - a.data.blankLineItems.length);
     if (blank.length) out.push('### Leerzeilen in Listen', '', 'Listenpunkte enden mit einem überzähligen Zeilenumbruch (Shift+Enter) oder haben zwei hintereinander; im Editor erscheint das als Leerzeile in der Liste. Den Umbruch am Ende des Punkts löschen. Ein Umbruch mitten im Punkt darf bleiben.', '', ...table(['Seite', 'Listenpunkte'], blank.map((r) => [name(r), String(r.data.blankLineItems.length)])));
+    const acc = ok.filter((r) => find(r, 'accordion-open').length);
+    if (acc.length) out.push('### Akkordeons: mehrere beim Laden geöffnet', '', 'Beim Laden soll höchstens ein Akkordeon geöffnet sein.', '', ...table(['Seite', 'Geöffnet'], acc.map((r) => [name(r), r.data.openDetails])));
     const empty = ok.filter((r) => find(r, 'empty-element').length || sa(r, 'CUSTOM').some((c) => /leere Absätze/.test(c.message)));
     if (empty.length) out.push('### Leere Absätze', '', 'Leere Absätze im Fließtext entfernen.', '', ...empty.map((r) => `- ${name(r)}`), '');
     const thin = ok.filter((r) => find(r, 'thin-content').length);

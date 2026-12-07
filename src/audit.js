@@ -98,6 +98,8 @@ async function collect(page) {
         c.querySelectorAll('ul,ol').forEach((n) => n.remove());
         return /(<br\s*\/?>\s*){2,}|<br\s*\/?>\s*$/i.test(c.innerHTML);
       }).map((li) => text(li).slice(0, 60)),
+      // accordions (details) that are open on load
+      openDetails: [...main.querySelectorAll('details[open]')].map((d) => text(d.querySelector('summary') || d).slice(0, 60)),
       emptyBlocks: main.querySelectorAll(cfg.emptySelector).length,
       // two links in a row with the same target and nothing between them: one link that broke in two
       splitLinks: [...main.querySelectorAll('a[href]')].filter((a) => {
@@ -167,6 +169,7 @@ function structureFindings(d) {
   if (d.words < rules.structure.minWords) add('warning', `Sehr wenig Inhalt: ${d.words} Wörter (Platzhalter?).`, 'thin-content');
   if (d.blankLineItems.length) add('warning', `${d.blankLineItems.length} Listenpunkt(e) mit Leerzeile (Zeilenumbruch am Ende oder doppelt): in der Liste den überzähligen Umbruch (Shift+Enter) entfernen, z. B. bei „${d.blankLineItems[0]}“.`, 'list-blank-line');
   if (d.splitLinks.length) add('warning', `${d.splitLinks.length} Link(s) in zwei Teile zerbrochen (gleiches Ziel, direkt hintereinander): im Editor den ganzen Namen markieren und den Link neu setzen, z. B. „${d.splitLinks[0].slice(0, 70)}“.`, 'link-split');
+  if (d.openDetails.length > 1) add('warning', `${d.openDetails.length} Akkordeons sind beim Laden geöffnet (${d.openDetails.join(', ')}): empfohlen ist höchstens eines.`, 'accordion-open');
   if (d.emptyBlocks) add('warning', `${d.emptyBlocks} leere(s) Element(e) im Fließtext.`, 'empty-element');
   if (!d.description) add('info', 'Keine Meta-Beschreibung (meta name="description", ca. 120–155 Zeichen).', 'meta-description');
   if (rules.structure.expectedLang && d.lang !== rules.structure.expectedLang) add('warning', `Sprache der Seite ist „${d.lang}“, erwartet „${rules.structure.expectedLang}“.`, 'lang');
