@@ -101,6 +101,12 @@ async function collect(page) {
         c.querySelectorAll('ul,ol').forEach((n) => n.remove());
         return /(<br\s*\/?>\s*){2,}|<br\s*\/?>\s*$/i.test(c.innerHTML);
       }).map((li) => text(li).slice(0, 60)),
+      // paragraphs used as vertical space: only breaks/nbsp, or a break at the start or end, or two breaks in a row
+      spacingParagraphs: [...main.querySelectorAll('p')].filter((p) => !p.closest('li,nav') && !p.querySelector('img,svg,iframe')).map((p) => {
+        const h = p.innerHTML.replace(/&nbsp;|\u00a0/g, ' ').trim();
+        const kind = /^(\s|<br\s*\/?>)*$/i.test(h) ? 'empty' : /^<br\s*\/?>/i.test(h) ? 'leading' : /<br\s*\/?>\s*$/i.test(h) ? 'trailing' : /(<br\s*\/?>\s*){2,}/i.test(h) ? 'double' : '';
+        return kind && { kind, text: text(p).slice(0, 60) };
+      }).filter(Boolean),
       // accordions (details) that are open on load
       openDetails: [...main.querySelectorAll('details[open]')].map((d) => text(d.querySelector('summary') || d).slice(0, 60)),
       emptyBlocks: main.querySelectorAll(cfg.emptySelector).length,
@@ -170,6 +176,16 @@ function structureFindings(d) {
   contentH2.forEach((h) => seen.set(h.text, (seen.get(h.text) || 0) + 1));
   seen.forEach((n, t) => { if (n > 1) add('warning', `Überschrift „${t}“ kommt ${n}× vor.`, 'heading-duplicate'); });
   if (d.words < rules.structure.minWords) add('warning', `Sehr wenig Inhalt: ${d.words} Wörter (Platzhalter?).`, 'thin-content');
+  // a long page with fewer H2 than tocMinH2 gets no table of contents: the sections are missing, not just the list
+  if (rules.structure.tocId && d.words >= (rules.structure.tocMinWords ?? 300) && contentH2.length < rules.structure.tocMinH2 && !d.noToc) {
+    const h3 = d.headings.filter((h) => h.level === 3).length;
+    add('warning', `${d.words} Wörter, aber nur ${contentH2.length} H2-Abschnitt(e): ohne mindestens ${rules.structure.tocMinH2} H2 gibt es kein Inhaltsverzeichnis${h3 ? ` (${h3} H3 vorhanden: die oberste Ebene als H2 setzen?)` : ''}. Text in Abschnitte mit H2 gliedern.`, 'toc-thin');
+  }
+  if (d.spacingParagraphs.length) {
+    const n = (k) => d.spacingParagraphs.filter((x) => x.kind === k).length;
+    const parts = [['empty', 'leere(r) Absatz/Absätze'], ['leading', 'Absatz/Absätze mit Umbruch am Anfang'], ['trailing', 'Absatz/Absätze mit Umbruch am Ende'], ['double', 'Absatz/Absätze mit doppeltem Umbruch']].filter(([k]) => n(k)).map(([k, l]) => `${n(k)} ${l}`);
+    add('warning', `Abstand durch Leerzeilen erzeugt (${parts.join(', ')}): stattdessen H3-Zwischenüberschriften, getrennte Absätze oder eine eigene Abstandseinstellung nutzen, z. B. bei „${d.spacingParagraphs[0].text}“.`, 'spacing-break');
+  }
   if (d.blankLineItems.length) add('warning', `${d.blankLineItems.length} Listenpunkt(e) mit Leerzeile (Zeilenumbruch am Ende oder doppelt): in der Liste den überzähligen Umbruch (Shift+Enter) entfernen, z. B. bei „${d.blankLineItems[0]}“.`, 'list-blank-line');
   if (d.splitLinks.length) add('warning', `${d.splitLinks.length} Link(s) in zwei Teile zerbrochen (gleiches Ziel, direkt hintereinander): im Editor den ganzen Namen markieren und den Link neu setzen, z. B. „${d.splitLinks[0].slice(0, 70)}“.`, 'link-split');
   if (d.openDetails.length > 1) add('warning', `${d.openDetails.length} Akkordeons sind beim Laden geöffnet (${d.openDetails.join(', ')}): empfohlen ist höchstens eines.`, 'accordion-open');

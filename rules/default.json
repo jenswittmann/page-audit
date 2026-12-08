@@ -5,6 +5,7 @@
     "tocId": null,
     "tocMinH2": 2,
     "tocMaxEntries": 8,
+    "tocMinWords": 300,
     "expectedLang": null,
     "emptySelector": "p:empty, li:empty, h1:empty, h2:empty, h3:empty, h4:empty, h5:empty, h6:empty"
   },

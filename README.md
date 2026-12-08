@@ -71,7 +71,9 @@ The exit code is 1 if a check reports an error, so it can run in CI.
 
 For a project, put the options into a thin wrapper script and an npm script: `examples/project-wrapper/` shows one (default base URL, `/de/` prefix for short paths, project rules, the site's own Sa11y).
 
-`structure.tocId` switches on the table-of-contents checks (the id of the title above the contents list). `structure.noTocSelector` (a CSS selector) exempts pages from the "no table of contents" warning when the selector matches inside the content area, e.g. pages built from modules.
+`structure.tocId` switches on the table-of-contents checks (the id of the title above the contents list). `structure.noTocSelector` (a CSS selector) exempts pages from the "no table of contents" warning when the selector matches inside the content area, e.g. pages built from modules. `structure.tocMinWords` (default 300): a page with at least that many words but fewer H2 sections than `tocMinH2` is reported as a long page without structure.
+
+Paragraphs used as vertical space (empty, `<br>` at the start or end, or two `<br>` in a row) are reported as `spacing-break`, and the by-topic report has sections for them and for long pages without structure.
 
 ## Limits
 

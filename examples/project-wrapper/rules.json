@@ -5,6 +5,7 @@
     "tocId": "table-of-contents-title",
     "tocMinH2": 2,
     "tocMaxEntries": 8,
+    "tocMinWords": 300,
     "expectedLang": "de",
     "emptySelector": ".richtext *:empty:not(br):not(img):not(svg):not(hr)",
     "noTocSelector": ":scope > .page-modules"
