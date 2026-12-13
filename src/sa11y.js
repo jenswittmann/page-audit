@@ -25,6 +25,28 @@ async function injectSa11y(page, { root = 'main', extraScript = null } = {}) {
           s.results.push({ element: h, type: 'warning', content: 'Überschrift nur in Großbuchstaben: Screenreader lesen sie unter Umständen Buchstabe für Buchstabe vor. Bitte in normaler Groß- und Kleinschreibung schreiben.', inline: false, position: 'beforebegin' });
         }
       });
+      // anchor links: the target id must exist on the page. A bare href="#id" is also wrong when a <base>
+      // tag points elsewhere, because the browser then resolves it against the base, not against this page.
+      s.find('a[href*="#"]', 'root').forEach((a) => {
+        const raw = a.getAttribute('href');
+        const url = new URL(a.href, document.baseURI);
+        const id = decodeURIComponent(url.hash.slice(1));
+        if (!id || raw === '#') return;
+        const samePage = url.origin + url.pathname === location.origin + location.pathname;
+        if (raw.startsWith('#') && !samePage) {
+          s.results.push({ element: a, type: 'error', content: 'Der Anker „#' + id + '“ springt nicht auf diese Seite, sondern auf ' + url.pathname + ' (ein base-Tag verändert die Auflösung). Bitte die vollständige Adresse der Seite davor setzen.', inline: false, position: 'beforebegin' });
+        } else if (samePage && !document.getElementById(id) && !document.getElementsByName(id).length) {
+          s.results.push({ element: a, type: 'error', content: 'Der Anker „#' + id + '“ existiert auf dieser Seite nicht. Bitte den Link oder die Ziel-ID prüfen.', inline: false, position: 'beforebegin' });
+        }
+      });
+      // the same id twice on one page: anchor links, labels and screen readers only find the first one
+      const ids = new Map();
+      s.find('[id]', 'root').forEach((el) => ids.set(el.id, (ids.get(el.id) || []).concat(el)));
+      ids.forEach((els, id) => {
+        if (els.length > 1) els.slice(1).forEach((el) => {
+          s.results.push({ element: el, type: 'warning', content: 'Die ID „' + id + '“ kommt auf dieser Seite mehrfach vor. Anker-Links, Beschriftungen und Screenreader erreichen nur das erste Element.', inline: false, position: 'beforebegin' });
+        });
+      });
       // project-specific checks: the script from --sa11y-script runs here and may push to sa11y.results
       if (extra) new Function('sa11y', extra)(s);
       document.dispatchEvent(new CustomEvent('sa11y-resume'));

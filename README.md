@@ -8,9 +8,9 @@ Audits web pages for editors and writes a Markdown report. Meant for content tea
 
 | Check | What it finds |
 |---|---|
-| Structure | missing or multiple H1, skipped heading levels, empty headings, table of contents (optional), thin content, empty paragraphs, list items with blank lines, links split in two |
+| Structure | missing or multiple H1, skipped heading levels, empty headings, table of contents (optional), thin content, empty paragraphs, list items with blank lines, links split in two, internal links that lead nowhere (404/5xx) |
 | Writing rules | regex rules (`rules/default.json`), vague link texts ("hier"), full URLs as link text, unpaired / mixed / wrong-style quotation marks |
-| Accessibility | [Sa11y](https://github.com/ryersondmp/sa11y) (German), injected from the npm package, so it works on any site; no contrast check |
+| Accessibility | [Sa11y](https://github.com/ryersondmp/sa11y) (German), injected from the npm package, so it works on any site; no contrast check. Extra checks: anchor links without a target on the page, anchors that a `<base>` tag sends to another page, duplicate ids |
 | Spelling | [LanguageTool](https://languagetool.org) command line, minus your ignore list |
 | HTML | W3C Nu validator (`vnu`), errors split into "content" and "template" |
 
@@ -51,9 +51,13 @@ node bin/page-audit.js --sitemap https://example.org/sitemap.xml --filter /de/ -
 | `--theme file.css` `--footer TEXT` | own PDF stylesheet (CSS variables at the top of `themes/default.css`) and footer text on the left |
 | `--by-topic` | group the report by topic (headings, links, text, accessibility, spelling, HTML) instead of by page; each finding lists its pages |
 | `--only-findings` | leave out pages without a finding |
-| `--no-spell` `--no-html` `--no-sa11y` | skip a check |
+| `--no-spell` `--no-html` `--no-sa11y` `--no-links` | skip a check |
 
 The exit code is 1 if a check reports an error, so it can run in CI.
+
+## Internal links
+
+Every internal link in the content area is requested once per run (HEAD, then GET if the server rejects HEAD; redirects are not followed, a 3xx counts as working). A 404, 410 or 5xx answer is an error (`link-broken`), other 4xx answers and unreachable URLs are warnings (`link-blocked`: some servers refuse automated requests). External links are not checked. `links.ignore` in your rules is a list of regular expressions for URLs to skip; `--no-links` turns the check off. The by-topic report lists the broken links under "Links".
 
 ## Own rules
 

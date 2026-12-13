@@ -46,6 +46,12 @@
       "flags": "g"
     }
   ],
+  "links": {
+    "_hinweis": "Prüfung der internen Links (eine Anfrage je Adresse, Weiterleitungen gelten als gültig). ignore = Liste von Regex auf die Adresse; --no-links schaltet die Prüfung ab.",
+    "ignore": [],
+    "timeout": 15000,
+    "concurrency": 6
+  },
   "quotes": {
     "severity": "warning",
     "unpaired": "Ungepaartes gerades Anführungszeichen: das Gegenstück fehlt (oder es ist ein Zollzeichen).",

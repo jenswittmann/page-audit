@@ -54,6 +54,10 @@ function topicReport(results, ctx) {
   // 2. links ----------------------------------------------------------------------------
   section('Links', null, () => {
     const out = [];
+    // internal links that lead nowhere
+    const broken = [];
+    for (const r of ok) for (const x of find(r, 'link-broken')) broken.push([name(r), x.text ? '„' + x.text + '“' : '–', code(x.match.replace(/^https?:\/\/[^/]+/, '')), 'HTTP ' + x.status]);
+    if (broken.length) out.push('### Interne Links führen ins Leere', '', 'Link im Editor korrigieren oder entfernen. Bei Seiten mit mehreren Sprachen auch den Sprachumschalter und die Seitenadresse (Slug) der Zielseite prüfen.', '', ...table(['Seite', 'Linktext', 'Ziel', 'Antwort'], broken));
     // full URL as link text
     const urlRows = [];
     for (const r of ok) {

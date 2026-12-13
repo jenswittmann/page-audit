@@ -2,13 +2,13 @@
  * page-audit: audit one or more web pages and write a German Markdown report.
  *
  *   page-audit <page> [<page> ...] [--base URL] [--sitemap URL [--filter TEXT]] [--rules file.json]
- *              [--root SELECTOR] [--out report.md] [--no-spell] [--no-html] [--no-sa11y]
+ *              [--root SELECTOR] [--out report.md] [--no-spell] [--no-html] [--no-sa11y] [--no-links]
  *
  * <page> is a full URL, or a path (/de/about) that is added to --base / AUDIT_BASE_URL.
  *
  * Checks (the editable parts are in rules/default.json, extend them with --rules):
  *   1. structure   H1, heading levels, table of contents, thin content, empty elements,
- *                  list items with blank lines, links split in two
+ *                  list items with blank lines, links split in two, internal links that 404
  *   2. writing     regex rules, link texts, full URLs as link text, quotation marks
  *   3. Sa11y       accessibility checker, injected from the npm package (no contrast check)
  *   4. spelling    LanguageTool (brew install languagetool), minus ignore list
@@ -19,6 +19,7 @@
 const { chromium } = require('playwright');
 const { execFileSync, spawnSync } = require('child_process');
 const { injectSa11y } = require('./sa11y');
+const { linkFindings } = require('./links');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
@@ -54,11 +55,12 @@ const byTopic = flag('--by-topic');
 const noSpell = flag('--no-spell');
 const noHtml = flag('--no-html');
 const noSa11y = flag('--no-sa11y');
+const noLinks = flag('--no-links');
 const rules = rulesFile ? mergeRules(defaults, JSON.parse(fs.readFileSync(rulesFile, 'utf8'))) : defaults;
 let targets = args.filter((a) => !a.startsWith('--'));
 const extraSa11y = opt('--sa11y-script');
 const sa11yParam = opt('--sa11y-param');
-const USAGE = 'Aufruf: page-audit <Seite> [...] [--base URL] [--sitemap URL [--filter TEXT]] [--rules datei.json] [--root SELEKTOR] [--sa11y-script datei.js | --sa11y-param NAME] [--out bericht.md] [--pdf bericht.pdf [--theme datei.css] [--footer TEXT]] [--only-findings] [--by-topic] [--no-spell] [--no-html] [--no-sa11y]';
+const USAGE = 'Aufruf: page-audit <Seite> [...] [--base URL] [--sitemap URL [--filter TEXT]] [--rules datei.json] [--root SELEKTOR] [--sa11y-script datei.js | --sa11y-param NAME] [--out bericht.md] [--pdf bericht.pdf [--theme datei.css] [--footer TEXT]] [--only-findings] [--by-topic] [--no-spell] [--no-html] [--no-sa11y] [--no-links]';
 
 const toUrl = (t) => /^https?:\/\//.test(t) ? t : base + (t.startsWith('/') ? t : '/' + t);
 const ICON = { error: '❌', warning: '⚠️', info: 'ℹ️' };
@@ -74,6 +76,10 @@ async function collect(page) {
     const tocTitle = cfg.tocId ? main.querySelector('#' + cfg.tocId) : null;
     const tocLinks = tocTitle ? [...tocTitle.closest('nav').querySelectorAll('a[href]')].map((a) => ({ href: a.getAttribute('href'), text: text(a) })) : [];
     const links = [...main.querySelectorAll('a[href]')].map((a) => ({ text: text(a), href: a.getAttribute('href'), blank: a.target === '_blank' }));
+    // internal links, resolved by the browser (so a <base> tag counts), without the #fragment
+    const internalLinks = [...main.querySelectorAll('a[href]')]
+      .map((a) => ({ url: a.href.split('#')[0], text: text(a) }))
+      .filter((l) => l.url.startsWith(location.origin + '/'));
 
     // text blocks for spelling and regex rules: own text of p/li/headings/captions/alt
     const blocks = [];
@@ -94,7 +100,7 @@ async function collect(page) {
       headings, tocFound: !!tocTitle,
       // pages built from modules/sections never have a table of contents: structure.noTocSelector marks them
       noToc: !!(cfg.noTocSelector && main.querySelector(cfg.noTocSelector)),
-      tocLinks, links, blocks,
+      tocLinks, links, internalLinks, blocks,
       // list items that end in a line break or contain two in a row: the editor shows them as a blank line inside the list
       blankLineItems: [...main.querySelectorAll('li')].filter((li) => {
         const c = li.cloneNode(true);
@@ -431,6 +437,7 @@ function groupSa11y(list) {
   const browser = await chromium.launch();
   const context = await browser.newContext({ viewport: { width: 1280, height: 900 }, bypassCSP: true });
   let results = [];
+  const linkCache = new Map();
   for (const t of targets) {
     const url = toUrl(t);
     const page = await context.newPage();
@@ -441,7 +448,10 @@ function groupSa11y(list) {
     const data = await collect(page);
     if (!noSa11y && !sa11yParam) await injectSa11y(page, { root: rootSelector, extraScript: extraSa11y });
     const sa11y = noSa11y ? null : await sa11yResults(page);
-    results.push({ url, status, data, structure: structureFindings(data), principles: principleFindings(data), sa11y, spell: noSpell ? null : spelling(data), html: noHtml ? null : await htmlCheck(page, url) });
+    const structure = structureFindings(data);
+    // only links on the same site as the page: external links break for reasons we cannot judge from here
+    if (!noLinks) structure.push(...await linkFindings(context.request, data.internalLinks, linkCache, rules.links || {}));
+    results.push({ url, status, data, structure, principles: principleFindings(data), sa11y, spell: noSpell ? null : spelling(data), html: noHtml ? null : await htmlCheck(page, url) });
     await page.close();
   }
   await browser.close();
